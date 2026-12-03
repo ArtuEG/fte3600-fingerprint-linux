@@ -2,7 +2,7 @@
 
 Proyecto para hacer funcionar en Fedora el lector de huellas integrado en el touchpad de un
 portátil que **no tiene soporte en libfprint**. Este documento es el punto de entrada para
-retomar el trabajo (personas o agentes de IA). Idioma de trabajo con el usuario: **español**.
+retomar el trabajo. Idioma de trabajo con el usuario: **español**.
 
 Última actualización: 2026-12-03
 
@@ -17,8 +17,8 @@ retomar el trabajo (personas o agentes de IA). Idioma de trabajo con el usuario:
 | 3. Capturar imagen | ✅ 64×80, 12 bits |
 | 4. Driver propio sin código de Windows | ✅ `ft9362.py` (Python, espacio de usuario) |
 | 4b. Evaluación de reconocimiento | ✅ NBIS 0 %, **SIFT+RANSAC 100 %** (15/15, 0/5 falsos) |
-| 5. Integración libfprint/fprintd (GNOME, sudo) | ✅ **beta** (v0.2.0): driver `focaltech_spi` en `libfprint-driver/`, RPM instalado y `fprintd-verify` OK |
-| 6. Robustez / tasa de falsos aceptados con más datos | ⏳ (prueba real: 7/10 genuinos, 0/10 impostores) |
+| 5. Integración libfprint/fprintd (GNOME, sudo) | ✅ (v0.2.0): driver `focaltech_spi` en `libfprint-driver/`; tras reiniciar la regla udev enlaza el sensor sola, y GNOME y `sudo` funcionan con la huella |
+| 6. Robustez / tasa de falsos aceptados con más datos | 🟡 uso diario sin fallos apreciables; falta medir falsos aceptados con más personas/dedos |
 | Extra: detección de dedo por interrupción (modo FDT) | ⏳ hoy se detecta por sondeo de imágenes |
 
 ---
@@ -37,11 +37,8 @@ retomar el trabajo (personas o agentes de IA). Idioma de trabajo con el usuario:
    Todos los scripts verifican que el nodo `spidev` pertenezca a `spi-FTE3600:00`.
 2. No enviar comandos de actualización de firmware ni de escritura en flash al sensor.
    `emu.py` aborta si el log del driver menciona upgrade/download firmware/flash/erase.
-3. El usuario ejecuta él mismo todo lo que requiere `sudo` (sudo pide contraseña), con el
-   prefijo `!` en Claude Code, y pega o deja la salida en `logs/`.
-4. El sistema de permisos automático de Claude Code **bloqueó que el agente ejecutara `emu.py`**
-   (ejecuta código de un binario descargado, aunque sea emulado). Si hace falta volver a emularlo,
-   pedir al usuario que lo ejecute.
+3. Todo lo que requiere `sudo` lo ejecuta el usuario de forma manual y guarda la salida en `logs/`.
+4. `emu.py` ejecuta (emulado) código de un binario descargado: ejecutarlo solo de forma manual y consciente.
 
 ---
 
@@ -147,7 +144,7 @@ SFR write `0x18368`, SFR read `0x1830C`, mem read `0x183B0`.
   2. añadir una entrada en `CHANGELOG.md` y actualizar la línea "Versión actual" del `README.md`,
   3. hacer el commit, crear la etiqueta `v<versión>` y hacer push con `--tags`,
   4. crear la release: `gh release create v<versión> --prerelease ...` (quitar `--prerelease` al salir de beta).
-- **Commits y PRs sin ninguna atribución a Claude** (sin `Co-Authored-By`, sin "Generated with Claude Code").
+- Commits y PRs sin líneas de atribución a herramientas (sin `Co-Authored-By` automáticos).
 
 ## 6. Cómo reproducir (tras reiniciar)
 
@@ -175,7 +172,7 @@ sudo python3 probe.py --unbind         # devolver el dispositivo a su estado ori
 
 ---
 
-## 8. Fase 5: driver de libfprint (hecho, beta)
+## 8. Fase 5: driver de libfprint (hecho)
 
 Instalado en el portátil del usuario: `libfprint-1.94.100-1.ft9362.0_1_0beta_1.fc45` con
 `dnf versionlock`; `authselect` ya tenía `with-fingerprint` (GNOME y sudo). Guía de instalación en el README.
@@ -203,7 +200,8 @@ Lecciones para depurar: comparar las capturas de `FP_FOCALTECH_SPI_DEBUG_DIR` co
 
 ## 9. Siguientes pasos
 
-1. Confirmar tras reiniciar que la regla udev enlaza el sensor sola (sin `probe.py`) y probar GNOME/sudo.
+1. ✅ (03/12/2026) Tras reiniciar, la regla udev enlaza el sensor sola (sin `probe.py`); desbloqueo de GNOME y `sudo`
+   con huella funcionando en el uso diario.
 2. Mejorar la tasa de aciertos: **actualizar plantillas** con cada verificación correcta (añadir zonas nuevas),
    o permitir más plantillas.
 3. Medir falsos aceptados con más dedos y más intentos antes de recomendarlo sin reservas.
