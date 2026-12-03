@@ -6,4 +6,4 @@ Formato: Versionado Semántico (https://semver.org/lang/es/)
   - Al publicar una nueva Release en GitHub, la etiqueta debe ser "v" + esta versión.
 """
 
-__version__ = "0.1.0-beta.1"
+__version__ = "0.2.0-beta.1"

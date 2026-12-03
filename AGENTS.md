@@ -17,8 +17,8 @@ retomar el trabajo (personas o agentes de IA). Idioma de trabajo con el usuario:
 | 3. Capturar imagen | ✅ 64×80, 12 bits |
 | 4. Driver propio sin código de Windows | ✅ `ft9362.py` (Python, espacio de usuario) |
 | 4b. Evaluación de reconocimiento | ✅ NBIS 0 %, **SIFT+RANSAC 100 %** (15/15, 0/5 falsos) |
-| 5. Integración libfprint/fprintd (GNOME, sudo) | ⏳ **siguiente paso** |
-| 6. Robustez / tasa de falsos aceptados con más datos | ⏳ |
+| 5. Integración libfprint/fprintd (GNOME, sudo) | ✅ **beta** (v0.2.0): driver `focaltech_spi` en `libfprint-driver/`, RPM instalado y `fprintd-verify` OK |
+| 6. Robustez / tasa de falsos aceptados con más datos | ⏳ (prueba real: 7/10 genuinos, 0/10 impostores) |
 | Extra: detección de dedo por interrupción (modo FDT) | ⏳ hoy se detecta por sondeo de imágenes |
 
 ---
@@ -118,6 +118,15 @@ Trazas completas con logs del propio driver de Windows: `logs/init-*.log` y `log
 | `driver-win/` | Driver oficial de Windows (solo para investigación; no redistribuir). |
 | `logs/` | Trazas SPI reales y volcados de imágenes de calibración y captura. |
 | `capturas/`, `dataset/` | **Imágenes de huellas del usuario: datos biométricos privados.** No subir a ningún repositorio ni servicio. |
+| `libfprint-driver/focaltech_spi.c` | **Driver de libfprint** (C, `FpDevice`): SPI por ioctl, calibración, sondeo de dedo, enroll/verify/identify. |
+| `libfprint-driver/focaltech_spi_sift.{h,cpp}` | Comparador SIFT + RANSAC (OpenCV) y serialización de plantillas. |
+| `libfprint-driver/apply.sh` | Copia el driver a un árbol de libfprint y parchea los `meson.build` (helper `opencv`). |
+| `libfprint-driver/make-rpm.sh` | SRPM de Fedora + parche regenerado → RPM `libfprint-…ft9362.<versión>` en `build/rpmbuild/`. |
+| `libfprint-driver/0001-focaltech_spi.patch` | Parche generado por `make-rpm.sh` (no editar a mano). |
+| `libfprint-driver/61-focaltech-spi.rules`, `focaltech-spi.conf` | Regla udev (enlaza `FTE3600` a spidev) y `options spidev bufsiz=65536`. |
+| `libfprint-driver/test-driver.sh` | Prueba con los ejemplos de libfprint sin instalar (`sudo sh … [enroll|verify|all] N`); logs e imágenes en `build/test/`. |
+| `libfprint-driver/test_sift.c` | Prueba del comparador C++ con el dataset. |
+| `build/` | Compilaciones, RPMs y pruebas. **Contiene imágenes de huellas: no se sube.** |
 
 ### Direcciones útiles en `ftWbioUmdfDriverV2.dll` 2.0.3.102 (RVA, base `0x180000000`)
 `fw9369_init_chip 0xFED8`, `fw9369_probe_id 0x10088`, `fw9369_config_spi_mode 0xFD94`,
@@ -166,25 +175,39 @@ sudo python3 probe.py --unbind         # devolver el dispositivo a su estado ori
 
 ---
 
-## 8. Siguiente paso: fase 5 (plan propuesto)
+## 8. Fase 5: driver de libfprint (hecho, beta)
 
-Objetivo: que `fprintd` (GNOME → Usuarios → huella, inicio de sesión, `sudo`) funcione de forma nativa.
+Instalado en el portátil del usuario: `libfprint-1.94.100-1.ft9362.0_1_0beta_1.fc45` con
+`dnf versionlock`; `authselect` ya tenía `with-fingerprint` (GNOME y sudo). Guía de instalación en el README.
 
-1. Descargar el fuente de **libfprint de Fedora** (`dnf download --source libfprint`) para que coincida
-   con la versión instalada.
-2. Escribir el driver **`focaltech_spi`** (C, `FpImageDevice`) traduciendo `ft9362.py`:
-   - abrir el dispositivo SPI (como hace `elanspi`, que es un buen modelo: SPI por ACPI + udev),
-   - init, calibración del DAC, referencia sin dedo, captura y detección de dedo,
-   - imagen de salida: diferencia normalizada a 8 bits, recortando los bordes de blindaje.
-3. Añadir un **comparador SIFT** (OpenCV) en lugar de NBIS para este dispositivo, con un registro
-   de unos 15 toques. Hay enfoques similares ("SIGFM") en forks comunitarios de libfprint para sensores pequeños.
-4. Regla udev / modalias para el ACPI `FTE3600` y para el enlace con spidev (o acceso SPI desde el driver).
-5. Empaquetar como RPM y protegerlo de actualizaciones (`dnf versionlock` o reconstruir sobre cada versión).
-6. Probar con `fprintd-enroll` / `fprintd-verify`; ampliar el dataset para medir los falsos aceptados
-   antes de activarlo en `sudo`.
+Diseño de `focaltech_spi.c`:
+- `FpDevice` (no `FpImageDevice`), tipo udev `SPIDEV`, id `spi_acpi_id = "FTE3600"`. Plantillas propias
+  (`FPI_PRINT_RAW`, GVariant `(uu@ay)`: versión 1, nº de plantillas, blob `[u32 n][n×2 f32][n×128 u8]` por plantilla).
+- SPI con **un solo ioctl full-duplex** (`SPI_IOC_MESSAGE(1)`, modo 0, 4 MHz). `FpiSpiTransfer` NO sirve:
+  hace escritura y lectura en transferencias separadas y no fija velocidad/modo (el chip no responde), y además
+  emite `g_propagate_error` críticos. Comprueba `spidev bufsiz >= 10304`.
+- La regla udev generada por libfprint espera `acpi:FTE3600:` exacto, pero el modalias real es
+  `acpi:FTE3600:FTE3600:` → se instala `61-focaltech-spi.rules` propia.
+- Detección de dedo por sondeo (40 ms): presente si media>150 y desviación>120 sobre la referencia.
+  Antes de cada captura exige que el sensor esté **libre** (toque nuevo). Espera a cobertura ≥0.85 de bloques 8×8
+  (máx. 1 s; acepta la mejor ≥0.70, si no pide reintento). Actualiza la referencia con deriva lenta cuando está vacío.
+- Registro: **30 toques** (con 15 el sensor de 3×4 mm no cubre bien la zona habitual del dedo).
+- Decisión: acepta si `mejor ≥ 12` **o** (`mejor ≥ 10` y `segunda ≥ 6`). Variables de entorno
+  `FP_FOCALTECH_SPI_THRESHOLD`, `…_THRESHOLD2`, `…_THRESHOLD_SOLO`, `FP_FOCALTECH_SPI_DEBUG_DIR`.
+- Resultados reales (03/12/2026): genuinos 7/10 (fallos con 0–4 puntos = zona no registrada), impostores 0/10;
+  impostor máximo en todas las pruebas: 9. Los primeros "NO MATCH" eran el usuario usando **otro dedo**
+  o **otra zona** del dedo, no un fallo del comparador (las puntuaciones del driver coinciden con el Python offline).
 
-Pendientes secundarios:
-- Modo FDT con interrupción GPIO (ver las funciones `fw9369_fdt_*` y la traza `logs/init-*.log`),
-  para no tener que sondear imágenes. Falta leer la tabla ACPI DSDT (`sudo cat /sys/firmware/acpi/tables/DSDT`)
-  para conocer el GPIO de interrupción y el de reset.
-- Recalibrar la referencia sin dedo periódicamente (deriva por temperatura).
+Lecciones para depurar: comparar las capturas de `FP_FOCALTECH_SPI_DEBUG_DIR` con el dataset A/B
+(qué dedo es) y mirar la orientación de las crestas (centro curvo vs. punta casi recta).
+
+## 9. Siguientes pasos
+
+1. Confirmar tras reiniciar que la regla udev enlaza el sensor sola (sin `probe.py`) y probar GNOME/sudo.
+2. Mejorar la tasa de aciertos: **actualizar plantillas** con cada verificación correcta (añadir zonas nuevas),
+   o permitir más plantillas.
+3. Medir falsos aceptados con más dedos y más intentos antes de recomendarlo sin reservas.
+4. Modo FDT con interrupción GPIO (ver las funciones `fw9369_fdt_*` y la traza `logs/init-*.log`),
+   para no sondear imágenes (consumo). Falta leer la tabla ACPI DSDT (`sudo cat /sys/firmware/acpi/tables/DSDT`)
+   para conocer el GPIO de interrupción y el de reset.
+5. Reconstruir el RPM cuando Fedora actualice libfprint (quitar versionlock, `make-rpm.sh`, instalar, volver a bloquear).
