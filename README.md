@@ -105,6 +105,12 @@ python3 eval/eval_nbis.py 1.5           # prueba el método estándar de libfpri
 5. Se comprobó que el método estándar de Linux (NBIS) no funciona con un sensor tan pequeño,
    y que un método basado en SIFT sí reconoce la huella de forma fiable.
 
+## Versión
+
+Versión actual: **0.1.0-beta.1** (beta). La versión está escrita en un único lugar,
+[`version.py`](version.py); todos los scripts la leen de ahí (`python3 ft9362.py --version`).
+Historial de cambios en [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Licencia
 
 El código de este repositorio se publica bajo la licencia **LGPL-2.1**, la misma que libfprint
@@ -115,4 +121,4 @@ para usar las herramientas de investigación (`emu.py`), descárgalo del catálo
 ## Próximo paso
 
 Escribir el driver en C dentro de **libfprint**, junto con un comparador SIFT, para que la huella
-funcione en el inicio de sesión de GNOME y con `sudo`. Ver la sección 7 de [`AGENTS.md`](AGENTS.md).
+funcione en el inicio de sesión de GNOME y con `sudo`. Ver la sección 8 de [`AGENTS.md`](AGENTS.md).

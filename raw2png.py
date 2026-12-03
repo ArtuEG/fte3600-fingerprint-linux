@@ -4,7 +4,10 @@ a PNG en escala de grises, con contraste normalizado y ampliado x4.
 
 Uso: raw2png.py archivo.bin [mas.bin ...]   [--base referencia.bin]
 """
-import struct, sys, zlib
+import os, struct, sys, zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version import __version__  # noqa: E402
 
 W, H, SCALE = 64, 80, 4
 
@@ -41,6 +44,9 @@ def upscale(pix):
 
 
 def main():
+    if "--version" in sys.argv:
+        print("raw2png.py " + __version__)
+        return
     args = sys.argv[1:]
     base = None
     if "--base" in args:

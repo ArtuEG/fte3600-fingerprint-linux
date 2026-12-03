@@ -9,6 +9,9 @@ Uso (como root, con el sensor enlazado a spidev via probe.py):
 """
 import array, ctypes, fcntl, glob, os, struct, sys, time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version import __version__  # noqa: E402
+
 W, H = 64, 80
 IMG_WORDS = W * H
 CHIP_ID = 0x9362
@@ -228,6 +231,10 @@ def chown_back(path):
 
 
 def main():
+    if "--version" in sys.argv:
+        print("ft9362.py " + __version__)
+        return
+    print("Driver FT9362 v" + __version__)
     if os.geteuid() != 0:
         sys.exit("ejecutalo con sudo")
     what = sys.argv[1] if len(sys.argv) > 1 else "info"

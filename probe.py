@@ -27,6 +27,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version import __version__  # noqa: E402
+
 DEV = "spi-FTE3600:00"
 SYS = f"/sys/bus/spi/devices/{DEV}"
 
@@ -168,6 +171,10 @@ def probe(node, do_init):
 
 
 def main():
+    if "--version" in sys.argv:
+        print("probe.py " + __version__)
+        return
+    print("FTE3600 probe v" + __version__)
     if os.geteuid() != 0:
         die("ejecutalo con sudo")
     if "--unbind" in sys.argv:

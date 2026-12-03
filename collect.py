@@ -9,6 +9,7 @@ mas sus PNG para revisarlos.
 """
 import os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version import __version__  # noqa: E402
 from ft9362 import FT9362, Spi, W, H, IMG_WORDS, to_8bit, write_png, chown_back
 
 PLAN = [
@@ -23,6 +24,10 @@ def save(path, img):
 
 
 def main():
+    if "--version" in sys.argv:
+        print("collect.py " + __version__)
+        return
+    print("Recolector de dataset v" + __version__)
     if os.geteuid() != 0:
         sys.exit("ejecutalo con sudo")
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset")

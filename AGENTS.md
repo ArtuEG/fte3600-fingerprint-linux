@@ -103,6 +103,8 @@ Trazas completas con logs del propio driver de Windows: `logs/init-*.log` y `log
 
 | Ruta | Qué es |
 |---|---|
+| `version.py` | **Versión del proyecto** (único lugar donde se cambia). |
+| `CHANGELOG.md` | Historial de cambios por versión. |
 | `probe.py` | Enlaza `spi-FTE3600:00` a `spidev` (con `bufsiz=65536`, necesario para imágenes de 10 KB) y lee el chip id. `--init`, `--unbind`. **Ejecutar primero tras cada arranque.** |
 | `ft9362.py` | **Driver nativo** en Python: init, calibración del DAC de imagen, referencia, captura, detección de dedo por sondeo. `info`, `capture [N]`. |
 | `collect.py` | Recoge dataset: 15 capturas del dedo A + 5 del dedo B → `dataset/`. |
@@ -127,7 +129,18 @@ SFR write `0x18368`, SFR read `0x1830C`, mem read `0x183B0`.
 
 ---
 
-## 5. Cómo reproducir (tras reiniciar)
+## 5. Versiones y releases
+
+- La versión vive **solo** en `version.py` (`__version__`, SemVer, sufijo `-beta.N` mientras sea beta).
+  Todos los scripts la importan y aceptan `--version`.
+- Para publicar una versión nueva:
+  1. cambiar `__version__` en `version.py`,
+  2. añadir una entrada en `CHANGELOG.md` y actualizar la línea "Versión actual" del `README.md`,
+  3. hacer el commit, crear la etiqueta `v<versión>` y hacer push con `--tags`,
+  4. crear la release: `gh release create v<versión> --prerelease ...` (quitar `--prerelease` al salir de beta).
+- **Commits y PRs sin ninguna atribución a Claude** (sin `Co-Authored-By`, sin "Generated with Claude Code").
+
+## 6. Cómo reproducir (tras reiniciar)
 
 ```bash
 cd ~/Documentos/driver_huella
@@ -142,7 +155,7 @@ sudo python3 probe.py --unbind         # devolver el dispositivo a su estado ori
 
 ---
 
-## 6. Resultados de reconocimiento (dataset de 15 A + 5 B)
+## 7. Resultados de reconocimiento (dataset de 15 A + 5 B)
 
 - **NBIS (libfprint estándar)**: 0 % en las escalas 1.0, 1.5 y 2.0. Muy pocas minucias en 64×80 → **no sirve**.
 - **Correlación con rotación**: 87 %, con poco margen frente a impostores (0.86).
@@ -153,7 +166,7 @@ sudo python3 probe.py --unbind         # devolver el dispositivo a su estado ori
 
 ---
 
-## 7. Siguiente paso: fase 5 (plan propuesto)
+## 8. Siguiente paso: fase 5 (plan propuesto)
 
 Objetivo: que `fprintd` (GNOME → Usuarios → huella, inicio de sesión, `sudo`) funcione de forma nativa.
 

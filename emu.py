@@ -11,6 +11,9 @@ Uso:
   venv/bin/python emu.py DLL init --fake          # prueba sin hardware
 """
 import os, sys, time, struct, re, json
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version import __version__  # noqa: E402
 import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED, UcError
 from unicorn.x86_const import *
@@ -284,6 +287,10 @@ class Emu:
 
 
 def main():
+    if "--version" in sys.argv:
+        print("emu.py " + __version__)
+        return
+    print("Emulador fw9369 v" + __version__)
     dll = sys.argv[1]
     what = sys.argv[2]
     fake = "--fake" in sys.argv
