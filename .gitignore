@@ -1,0 +1,17 @@
+# entorno de Python
+venv/
+__pycache__/
+*.pyc
+
+# datos biometricos del usuario: NUNCA subir
+capturas/
+dataset/
+logs/
+*.raw
+*.bin
+*.pgm
+
+# driver propietario de Windows y material derivado de el: no redistribuir
+driver-win/
+*.cab
+notas-re/*.txt

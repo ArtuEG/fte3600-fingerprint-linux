@@ -1,0 +1,5 @@
+capstone
+pefile
+unicorn
+opencv-python-headless
+numpy
